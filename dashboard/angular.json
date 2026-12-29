@@ -40,7 +40,16 @@
                 "output": "/assets/components2/i18n"
               }
             ],
-            "styles": ["src/styles.scss"]
+            "styles": ["src/styles.scss"],
+            "outputPath": {
+              "base": "dist",
+              "browser": ""
+            },
+            "optimization": {
+              "scripts": true,
+              "styles": true,
+              "fonts": false
+            }
           },
           "configurations": {
             "production": {
@@ -133,18 +142,13 @@
           "builder": "@angular/build:extract-i18n"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "polyfills": ["zone.js", "zone.js/testing"],
+            "runner": "vitest",
+            "buildTarget": "dashboard:build:local",
             "tsConfig": "tsconfig.spec.json",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              }
-            ],
-            "styles": ["src/styles.scss"]
+            "include": ["src/**/*.spec.ts"],
+            "setupFiles": ["src/testing/setup.ts"]
           }
         }
       }

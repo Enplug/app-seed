@@ -8,6 +8,7 @@
 @use 'styles/material-theme';
 @use 'styles/mat-overrides';
 @use '@enplug/components2/src/lib/styles' as enplug;
+@use 'styles/asset-drag-preview';
 
 $enplug-font-family: 'proximanova', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 

@@ -1,0 +1,31 @@
+.seed-asset-drag-preview {
+  display: table !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 0 !important;
+  outline: 2px solid #356bba;
+  outline-offset: -2px;
+  font-size: 15px;
+  line-height: 1.4286;
+  > td { padding: 6px 10px !important; box-sizing: border-box; font-size: 14px; vertical-align: middle; letter-spacing: normal; }
+  > .mat-column-drag { width: max(34px, var(--ailt-col-width-drag)); padding: 0 !important; }
+  > .mat-column-select { width: var(--ailt-col-width-select); mat-checkbox { display: block; width: fit-content; } }
+  > .mat-column-order { width: var(--ailt-col-width-order); padding: 0 !important; }
+  > .mat-column-editable-name { position: relative; overflow: hidden; }
+  > .mat-column-tags { position: relative; width: var(--ailt-col-width-tags); overflow: hidden; white-space: nowrap; }
+  > .mat-column-preview { width: var(--ailt-col-width-preview); text-align: center; }
+  > .mat-column-displays { width: var(--ailt-col-width-displays); text-align: center; enplug-displays-counter { position: relative; left: -10px; } }
+  > .mat-column-duplicate { width: var(--ailt-col-width-duplicate); text-align: center; }
+  > .mat-column-delete { width: max(34px, var(--ailt-col-width-delete)); padding: 0 !important; }
+}
+
+// CDK attaches the clone to body, outside the library table's checkbox styles.
+.seed-asset-drag-preview .mat-mdc-checkbox {
+  height: 20px;
+  .mdc-form-field { display: flex; align-items: center; height: 20px; }
+  .mdc-checkbox { flex: 0 0 16px; width: 16px; height: 16px; padding: 0; margin: 0; }
+  .mdc-checkbox__native-control { top: 0; left: 0; right: auto; width: 16px; height: 16px; }
+  .mdc-checkbox__background { top: 0; left: 0; width: 16px; height: 16px; border-width: 1.4px; border-color: #dce2e5; }
+  .mdc-checkbox__ripple, .mat-mdc-checkbox-touch-target, .mat-mdc-checkbox-ripple { display: none; }
+  &.mat-mdc-checkbox-checked .mdc-checkbox__background { border-color: #dce2e5; background-color: transparent; svg path { stroke: #4078c0; } }
+}
