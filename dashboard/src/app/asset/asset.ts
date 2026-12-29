@@ -1,11 +1,11 @@
-import { Component, NgZone, OnInit, inject } from '@angular/core';
+import { Component, NgZone, type OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { TextInputComponent } from '@enplug/components2';
 import { EnplugService } from '../services/enplug.service';
-import { AssetValue } from '../../../../shared/asset-value';
-import { Asset } from '../resolvers/asset.resolver';
+import type { AssetValue } from '../../../../shared/asset-value';
+import type { Asset } from '../resolvers/asset.resolver';
 
 function cloneDeep<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));

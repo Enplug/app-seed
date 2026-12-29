@@ -1,11 +1,11 @@
 import {
-  ApplicationConfig,
+  type ApplicationConfig,
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection,
   isDevMode,
   Injectable,
   inject,
-  APP_INITIALIZER,
+  provideAppInitializer,
 } from '@angular/core';
 import { provideRouter, withHashLocation } from '@angular/router';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -13,11 +13,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpClient } from '@angular/common/http';
 import {
   provideTransloco,
-  TranslocoLoader,
-  Translation,
+  type TranslocoLoader,
+  type Translation,
   TranslocoService,
 } from '@jsverse/transloco';
-import { Observable, forkJoin, of, catchError, map, firstValueFrom } from 'rxjs';
+import { type Observable, forkJoin, of, catchError, map, firstValueFrom } from 'rxjs';
 
 import { routes } from './app.routes';
 
@@ -67,13 +67,6 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
-    {
-      provide: APP_INITIALIZER,
-      useFactory: (transloco: TranslocoService) => {
-        return () => firstValueFrom(transloco.load('en'));
-      },
-      deps: [TranslocoService],
-      multi: true,
-    },
+    provideAppInitializer(() => firstValueFrom(inject(TranslocoService).load('en'))),
   ],
 };

@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { ResolveFn } from '@angular/router';
+import type { ResolveFn } from '@angular/router';
 import { EnplugService } from '../services/enplug.service';
 
 export const hasAssetsResolver: ResolveFn<boolean> = async () => {

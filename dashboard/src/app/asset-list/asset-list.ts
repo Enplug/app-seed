@@ -1,30 +1,44 @@
-import { Component, NgZone, OnInit, OnDestroy, inject } from '@angular/core';
+import {
+  Component,
+  NgZone,
+  type OnInit,
+  type OnDestroy,
+  type AfterViewInit,
+  DestroyRef,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CDK_DRAG_CONFIG } from '@angular/cdk/drag-drop';
+import { PaginatedAssetOrder } from '../paginated-asset-order';
 import { TranslocoService } from '@jsverse/transloco';
 import { EnplugService } from '../services/enplug.service';
 import { AssetService } from '../services/asset.service';
-import { AssetValue } from '../../../../shared/asset-value';
-import { Asset } from '../resolvers/asset.resolver';
+import type { AssetValue } from '../../../../shared/asset-value';
+import type { Asset } from '../resolvers/asset.resolver';
 import {
   AssetItemListComponent,
-  AssetType,
-  NameEditEvent,
-  SaveReorderEvent,
-  MoveAssetsEvent,
+  type AssetType,
+  type NameEditEvent,
+  type SaveReorderEvent,
+  type MoveAssetsEvent,
+  type OrderChangeEvent,
 } from '@enplug/components2';
-import { PaginationResponse, ReorderAssets } from '../models/pagination';
+import type { PaginationResponse, ReorderAssets } from '../models/pagination';
 import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'ep-asset-list',
+  providers: [{ provide: CDK_DRAG_CONFIG, useValue: { previewClass: 'seed-asset-drag-preview' } }],
   standalone: true,
   imports: [CommonModule, AssetItemListComponent],
   templateUrl: './asset-list.html',
   styleUrl: './asset-list.scss',
 })
-export class AssetListComponent implements OnInit, OnDestroy {
+export class AssetListComponent implements OnInit, OnDestroy, AfterViewInit {
   private readonly enplug = inject(EnplugService);
   private readonly assetService = inject(AssetService);
   private readonly router = inject(Router);
@@ -32,6 +46,20 @@ export class AssetListComponent implements OnInit, OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly transloco = inject(TranslocoService);
 
+  @ViewChild(AssetItemListComponent) private assetList?: AssetItemListComponent;
+  private readonly destroyRef = inject(DestroyRef);
+  private serverAssets: Asset<AssetValue>[] = [];
+  get paginationParams() {
+    return this.assetService.paginationParams;
+  }
+  readonly order = new PaginatedAssetOrder<Asset<AssetValue>>(
+    () => this.serverAssets,
+    () => this.paginationParams,
+    () => this.assetService.totalItems,
+    (total) => this.assetService.loadAllForReorder(total),
+    () => this.assetList,
+    () => this.showOrderPage()
+  );
   assets: Asset<AssetValue>[] = [];
   assetListItems: AssetType[] = [];
   columnsToDisplay = [
@@ -54,33 +82,65 @@ export class AssetListComponent implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     this.setHeader();
+    this.assetService.assets$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((assets) => {
+      this.serverAssets = assets;
+      this.order.refreshMetadata(assets);
+      this.showOrderPage();
+    });
     await this.loadAssets();
     this.enplug.dashboard.pageLoading(false);
   }
 
+  ngAfterViewInit(): void {
+    this.assetList?.table?.sort.sortChange
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ active, direction }) => {
+        this.discardOrder();
+        const sortBy = (
+          { order: 'order', sortName: 'name', displays: 'displaygroupcount' } as const
+        )[active as 'order' | 'sortName' | 'displays'];
+        void this.assetService.loadAssetsPagination({
+          sortBy: sortBy ?? 'order',
+          sortDirection: direction || 'asc',
+          page: 1,
+        });
+      });
+  }
+
   ngOnDestroy(): void {
-    this.assetService.destroy();
+    this.enplug.dashboard.setDisplaySelectorVisibility(false);
   }
 
   async loadAssets(): Promise<void> {
     const result = await this.assetService.loadAssetsPagination();
-    this.assets = result.assets;
-
-    if (this.assets.length === 0) {
-      this.addNewAsset();
-      return;
+    if (
+      result.assets.length === 0 &&
+      !this.paginationParams.name &&
+      !this.paginationParams.tags &&
+      (this.paginationParams.page ?? 1) === 1
+    ) {
+      await this.addNewAsset();
     }
+  }
 
+  private showOrderPage(): void {
+    this.assets = this.enableNewPagination ? this.order.page : this.order.all;
     this.mapAssetsToListItems();
+    this.enplug.dashboard.setAppHasUnsavedChanges(this.order.hasChanges);
+  }
+
+  private discardOrder(): void {
+    this.order.reset();
+    this.assetList?.clearSelection();
   }
 
   private mapAssetsToListItems(): void {
     this.assetListItems = this.assets.map(
-      (asset, index) =>
+      (asset) =>
         ({
           Id: asset.Id,
           Name: asset.Value.name || '(no name)',
-          Order: index + 1,
+          Order: asset.Order,
           VenueIds: asset.VenueIds || [],
           Schedule: asset.Schedule,
           Value: asset.Value,
@@ -161,6 +221,7 @@ export class AssetListComponent implements OnInit, OnDestroy {
         this.enplug.dashboard.successIndicator(
           this.transloco.translate('assetList.mySigns.duplicateAsset.success', { assetName })
         );
+        this.discardOrder();
         await this.loadAssets();
       }
     } catch (error) {
@@ -179,8 +240,9 @@ export class AssetListComponent implements OnInit, OnDestroy {
     try {
       const updatedValue = { ...originalAsset.Value, name: newName, Name: newName };
       const updatedAsset = { ...originalAsset, Value: updatedValue };
-      await this.enplug.account.saveAsset(updatedAsset as any);
-      this.reloadAssets();
+      const savedAsset = await this.enplug.account.saveAsset(updatedAsset);
+      if (savedAsset) this.order.refreshMetadata([savedAsset]);
+      await this.reloadAssets();
     } catch {
       this.enplug.dashboard.errorIndicator(
         this.transloco.translate('assetList.mySigns.editName.failed')
@@ -188,107 +250,80 @@ export class AssetListComponent implements OnInit, OnDestroy {
     }
   }
 
-  async onSaveReorder(event: SaveReorderEvent): Promise<void> {
-    const { reorderedAssets, isAccountView, hasFilter } = event;
-    if (this.enableNewPagination) {
+  async onSaveReorder({ isAccountView, hasFilter }: SaveReorderEvent): Promise<void> {
+    const changes = this.order.changes;
+    if (!changes.length) return;
+    if (!this.enableNewPagination && (isAccountView || hasFilter)) {
       try {
+        await this.enplug.dashboard.openConfirm({
+          title: this.transloco.translate('assetList.mySigns.reorderSaveConfirmDialog.title'),
+          text: isAccountView
+            ? this.transloco.translate(
+                'assetList.mySigns.reorderSaveConfirmDialog.text.accountView'
+              )
+            : this.transloco.translate(
+                'assetList.mySigns.reorderSaveConfirmDialog.text.filteredView'
+              ),
+          confirmText: this.transloco.translate(
+            'assetList.mySigns.reorderSaveConfirmDialog.confirmReorder'
+          ),
+        });
+      } catch {
+        return;
+      }
+    }
+    try {
+      if (this.enableNewPagination) {
         const account = await this.enplug.account.getAccount();
-        const reorderData: ReorderAssets = {
+        const data: ReorderAssets = {
           ViewId: account.accountId,
           AppId: account.appInstanceId,
-          Assets: reorderedAssets.map((a: any) => ({ Id: a.Id, Order: a.Order })),
+          Assets: changes,
         };
-        await this.assetService.saveOrderPagination(reorderData);
-        await this.loadAssets();
-      } catch (err) {
-        console.error('Error saving paginated reorder:', err);
+        await this.assetService.saveOrderPagination(data);
+      } else {
+        await this.enplug.account.updateAssetOrder(this.order.all);
       }
-      return;
-    }
-    // Old way
-    if (!isAccountView && !hasFilter) {
-      this.reorderAssetsOldWay(reorderedAssets);
-      return;
-    }
-
-    const options = {
-      title: this.transloco.translate('assetList.mySigns.reorderSaveConfirmDialog.title'),
-      text: isAccountView
-        ? this.transloco.translate('assetList.mySigns.reorderSaveConfirmDialog.text.accountView')
-        : this.transloco.translate('assetList.mySigns.reorderSaveConfirmDialog.text.filteredView'),
-      confirmText: this.transloco.translate(
-        'assetList.mySigns.reorderSaveConfirmDialog.confirmReorder'
-      ),
-    };
-
-    this.enplug.dashboard.openConfirm(options).then(
-      () => {
-        this.reorderAssetsOldWay(reorderedAssets);
-      },
-      () => {
-        /* canceled */
-      }
-    );
-  }
-
-  private async reorderAssetsOldWay(reorderedAssets: any[]): Promise<void> {
-    try {
-      await this.enplug.account.updateAssetOrder(reorderedAssets);
+      this.discardOrder();
       await this.loadAssets();
     } catch (error) {
       console.error('Could not save reordered assets', error);
-      this.enplug.dashboard.errorIndicator(
-        this.transloco.translate('assetList.mySigns.reorderAssets.failed')
-      );
     }
   }
 
   onPaginationChange(event: { page: number; limit: number }): void {
-    this.assetService.paginationChange(event);
-    this.loadAssets();
+    this.assetService.paginationParams = { ...this.paginationParams, ...event };
+    if (this.order.hasChanges) this.showOrderPage();
+    else void this.loadAssets();
   }
 
   onSearchExternalTags(search: string): void {
+    this.discardOrder();
     this.assetService.searchExternalTags(search);
   }
-
   onClearFilters(): void {
+    this.discardOrder();
     this.assetService.clearFilters();
-    this.loadAssets();
   }
-
   async onMoveAssets(event: MoveAssetsEvent): Promise<void> {
-    const { assetIds, moveBy } = event;
-
-    if (!assetIds || assetIds.length === 0 || moveBy === 0) {
-      return;
-    }
-
-    // Get the selected assets with their current orders (filter out undefined Ids)
-    const selectedAssets = this.assets.filter(
-      (a): a is Asset<AssetValue> & { Id: string } => a.Id !== undefined && assetIds.includes(a.Id)
-    );
-    if (selectedAssets.length === 0) return;
-
-    // Calculate new orders for the selected assets
-    const updatedAssets = selectedAssets.map((asset) => ({
-      Id: asset.Id,
-      Order: (asset.Order || 0) + moveBy,
-    }));
-
-    // Prepare reorder data for the API
-    const account = await this.enplug.account.getAccount();
-    const reorderData: ReorderAssets = {
-      ViewId: account.accountId,
-      AppId: account.appInstanceId,
-      Assets: updatedAssets,
-    };
-
+    await this.tryReorder(() => this.order.move(event));
+  }
+  async onOrderChange(event: OrderChangeEvent): Promise<void> {
+    await this.tryReorder(() => this.order.enter(event));
+  }
+  async onDragDropReorder(event: {
+    updatedOrders: { id: string; order: number }[];
+  }): Promise<void> {
+    await this.tryReorder(() => this.order.drag(event));
+  }
+  private async tryReorder(update: () => Promise<void>): Promise<void> {
     try {
-      await this.assetService.saveOrderPagination(reorderData);
-      await this.loadAssets();
+      await update();
     } catch (error) {
-      console.error('Could not move assets', error);
+      this.enplug.dashboard.errorIndicator(
+        this.transloco.translate('assetList.mySigns.reorderAssets.failed')
+      );
+      console.error(error);
     }
   }
 
@@ -296,15 +331,17 @@ export class AssetListComponent implements OnInit, OnDestroy {
     if (!assets || assets.length === 0) return;
 
     const count = assets.length;
-    const translationKey =
+    const text =
       count === 1
-        ? 'assetList.mySigns.removeSelectedAssets.confirmTextSingular'
-        : 'assetList.mySigns.removeSelectedAssets.confirmText';
+        ? this.transloco.translate('assetList.mySigns.removeSelectedAssets.confirmTextSingular', {
+            count,
+          })
+        : this.transloco.translate('assetList.mySigns.removeSelectedAssets.confirmText', { count });
 
     try {
       await this.enplug.dashboard.openConfirm({
         title: this.transloco.translate('assetList.mySigns.removeSelectedAssets.title'),
-        text: this.transloco.translate(translationKey, { count }),
+        text,
         cancelText: this.transloco.translate('assetList.mySigns.removeSelectedAssets.cancel'),
         confirmText: this.transloco.translate('assetList.mySigns.removeSelectedAssets.confirm'),
         confirmClass: 'btn-danger',
@@ -317,11 +354,12 @@ export class AssetListComponent implements OnInit, OnDestroy {
       const deletePromises = assets.map((asset) => this.enplug.account.deleteAsset(asset.Id));
 
       await Promise.all(deletePromises);
+      this.discardOrder();
 
       this.enplug.dashboard.successIndicator(
         this.transloco.translate('assetList.mySigns.removeSelectedAssets.success', { count })
       );
-      this.reloadAssets();
+      await this.reloadAssets();
     } catch (error) {
       if (error) {
         this.enplug.dashboard.errorIndicator(
@@ -376,6 +414,7 @@ export class AssetListComponent implements OnInit, OnDestroy {
 
       try {
         await this.enplug.account.deleteAsset(originalAsset.Id);
+        this.discardOrder();
         this.enplug.dashboard.successIndicator(
           this.transloco.translate('assetList.mySigns.removeAsset.success', { assetName })
         );
@@ -398,8 +437,10 @@ export class AssetListComponent implements OnInit, OnDestroy {
       },
     ]);
 
-    this.enplug.dashboard.setDisplaySelectorCallback((displayId: string) => {
+    this.enplug.dashboard.setDisplaySelectorCallback((_displayId: string) => {
       this.zone.run(() => {
+        this.discardOrder();
+        this.assetService.paginationParams.page = 1;
         this.reloadAssets();
       });
     });
