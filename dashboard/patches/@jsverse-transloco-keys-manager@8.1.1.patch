@@ -1,0 +1,74 @@
+diff --git a/keys-builder/template/comments.extractor.js b/keys-builder/template/comments.extractor.js
+--- a/keys-builder/template/comments.extractor.js
++++ b/keys-builder/template/comments.extractor.js
+@@ -1,4 +1,5 @@
+-import * as cheerio from 'cheerio';
++import { parseDocument } from 'htmlparser2';
++import render from 'dom-serializer';
+ import { getConfig } from '../../config.js';
+ import { TEMPLATE_TYPE } from '../../types.js';
+ import { readFile } from '../../utils/file.utils.js';
+@@ -18,21 +19,21 @@
+         const fileTemplate = hasStructural
+             ? content.replace(/\*transloco/g, '__transloco')
+             : content;
+-        const $ = loadCheerio(fileTemplate);
++        const template = loadTemplate(fileTemplate);
+         for (const query of containers) {
+-            $(query).each((_, element) => {
++            for (const element of template.find(query)) {
+                 const containerType = !!element.attribs.__transloco
+                     ? TEMPLATE_TYPE.STRUCTURAL
+                     : TEMPLATE_TYPE.NG_TEMPLATE;
+                 templateContainers.push({
+-                    containerContent: $(element).html(),
++                    containerContent: template.html(element),
+                     read: extractReadValue(element, containerType),
+                 });
+-            });
++            }
+         }
+     }
+     /** Add the global content to the containers array */
+-    templateContainers.push({ containerContent: loadCheerio(content).html() });
++    templateContainers.push({ containerContent: loadTemplate(content).html() });
+     templateContainers.forEach(({ containerContent, read }, _, arr) => {
+         addCommentSectionKeys({
+             read,
+@@ -77,12 +78,30 @@
+         .filter(({ containerContent }) => content !== containerContent && content.includes(containerContent))
+         .reduce((acc, { containerContent }) => acc.replace(containerContent, ''), content);
+ }
+-function loadCheerio(content) {
+-    return cheerio.load(content, {
+-        xml: {
+-            decodeEntities: false
+-        }
+-    });
++// Only the two Transloco container selectors are needed. Parse XML with the
++// maintained htmlparser2 DOM stack instead of Cheerio's incompatible DOM v5 stack.
++function loadTemplate(content) {
++    const options = { xmlMode: true, decodeEntities: false };
++    const root = parseDocument(content, options);
++    return {
++        html: (element = root) => render(element.children, options),
++        find: (query) => {
++            const found = [];
++            const stack = [...root.children].reverse();
++            while (stack.length) {
++                const element = stack.pop();
++                if (element.attribs && (query === '[__transloco]'
++                    ? Object.hasOwn(element.attribs, '__transloco')
++                    : element.name === 'ng-template' && Object.hasOwn(element.attribs, 'transloco'))) {
++                    found.push(element);
++                }
++                if (element.children) {
++                    for (let i = element.children.length - 1; i >= 0; i--) stack.push(element.children[i]);
++                }
++            }
++            return found;
++        },
++    };
+ }
+ /** Get the read value from an ngTemplate/ngContainer element */
+ function extractReadValue(element, templateType) {
