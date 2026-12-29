@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import type { Routes } from '@angular/router';
 import { AssetListComponent } from './asset-list/asset-list';
 import { AssetComponent } from './asset/asset';
 import { assetResolver } from './resolvers/asset.resolver';

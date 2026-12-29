@@ -1,9 +1,9 @@
-import { Injectable, NgZone } from '@angular/core';
+import { inject, Injectable, NgZone, type OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable, Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { TranslocoService } from '@jsverse/transloco';
 import { EnplugService } from './enplug.service';
-import { PaginationResponse, PaginationConfig, ReorderAssets } from '../models/pagination';
+import type { PaginationResponse, PaginationConfig, ReorderAssets } from '../models/pagination';
 import { initialPagination } from '../models/initial-values';
 import { environment } from '../../environments/environment';
 
@@ -13,7 +13,7 @@ const TAG_PRIORITY_PLAY = 'tag-priority-play';
 @Injectable({
   providedIn: 'root',
 })
-export class AssetService {
+export class AssetService implements OnDestroy {
   private destroy$ = new Subject<void>();
   private searchSubject = new Subject<string>();
 
@@ -35,16 +35,18 @@ export class AssetService {
   pagination$ = this.paginationSubject.asObservable();
 
   paginationParams: PaginationConfig = {
+    sortBy: 'order',
+    sortDirection: 'asc',
     limit: initialPagination.Limit,
     page: initialPagination.CurrentPage,
     enableNewPagination: environment.newPagination,
   };
 
-  constructor(
-    private enplug: EnplugService,
-    private zone: NgZone,
-    private transloco: TranslocoService
-  ) {
+  private enplug = inject(EnplugService);
+  private zone = inject(NgZone);
+  private transloco = inject(TranslocoService);
+
+  constructor() {
     this.searchSubject
       .pipe(debounceTime(600), takeUntil(this.destroy$))
       .subscribe((search) => this.handleSearch(search));
@@ -54,11 +56,14 @@ export class AssetService {
     params?: PaginationConfig
   ): Promise<{ assets: any[]; pagination: PaginationResponse; tags: string[] }> {
     const mergedParams = { ...this.paginationParams, ...params };
+    this.paginationParams = mergedParams;
     const initialTags = mergedParams?.tags || '';
     const { cleanedTags, specialTags, hasTagInactive, hasPriorityPlay } =
       this.handleSpecialTags(initialTags);
 
     const options: PaginationConfig = {
+      sortBy: mergedParams.sortBy,
+      sortDirection: mergedParams.sortDirection,
       page: mergedParams?.page ?? 1,
       enableNewPagination: environment.newPagination,
       limit: mergedParams?.limit ?? 25,
@@ -91,6 +96,21 @@ export class AssetService {
     }
   }
 
+  get totalItems(): number {
+    return this.paginationSubject.value.TotalItems;
+  }
+
+  async loadAllForReorder(total: number): Promise<any[]> {
+    const response = await this.enplug.account.getAssetsPagination({
+      ...this.paginationParams,
+      page: 1,
+      limit: total,
+      sortBy: 'order',
+      sortDirection: 'asc',
+    });
+    return response.Assets || [];
+  }
+
   async saveOrderPagination(data: ReorderAssets): Promise<void> {
     this.enplug.dashboard.loadingIndicator(
       this.transloco.translate('assetList.mySigns.reorderAssets.inProgress')
@@ -105,7 +125,7 @@ export class AssetService {
       this.enplug.dashboard.errorIndicator(
         this.transloco.translate('assetList.mySigns.reorderAssets.failed')
       );
-      console.error(err);
+      throw err;
     }
   }
 
@@ -192,7 +212,7 @@ export class AssetService {
     await this.enplug.account.deleteAsset(assetIds);
   }
 
-  destroy(): void {
+  ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
     this.searchSubject.complete();

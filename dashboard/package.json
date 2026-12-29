@@ -1,7 +1,7 @@
 {
   "name": "appseed-dashboard",
   "version": "4.0.0",
-  "packageManager": "pnpm@11.9.0+sha512.bd682d5d03fe525ef7c9fd6780c6884d1e756ac4c9c9fe00c538782824310dcf90e3ddc4f53835f06dfaebd5085e41855e0bcbb3b60de2ac5bbab89e5036f03b",
+  "packageManager": "pnpm@11.17.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -18,41 +18,50 @@
     "lint": "biome lint --write .",
     "lint:check": "biome lint .",
     "check": "biome check --write .",
-    "check:ci": "biome check ."
+    "check:ci": "biome check .",
+    "test:ci": "ng test --watch=false",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
+    "test:policy": "node scripts/test-policy.mjs",
+    "i18n:find": "transloco-keys-manager find",
+    "i18n:extract": "transloco-keys-manager extract",
+    "verify:static": "pnpm run typecheck && pnpm run lint:check && pnpm run i18n:find && pnpm run test:policy",
+    "verify:test": "pnpm run test:ci",
+    "verify": "pnpm run verify:static && pnpm run verify:test"
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^21.2.17",
+    "@angular/animations": "^21.2.28",
     "@angular/cdk": "^21.2.14",
-    "@angular/common": "^21.2.17",
-    "@angular/compiler": "^21.2.17",
-    "@angular/core": "^21.2.17",
-    "@angular/forms": "^21.2.17",
+    "@angular/common": "^21.2.28",
+    "@angular/compiler": "^21.2.28",
+    "@angular/core": "^21.2.28",
+    "@angular/forms": "^21.2.28",
     "@angular/material": "^21.2.14",
-    "@angular/platform-browser": "^21.2.17",
-    "@angular/router": "^21.2.17",
-    "@enplug/components2": "1.0.1",
+    "@angular/platform-browser": "^21.2.28",
+    "@angular/router": "^21.2.28",
+    "@enplug/components2": "1.0.9",
     "@jsverse/transloco": "^8.4.0",
     "date-fns": "^4.0.0",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "zone.js": "~0.16.0"
+    "rxjs": "~7.8.2",
+    "tslib": "^2.8.1",
+    "zone.js": "~0.16.0",
+    "fuse.js": "^7.0.0",
+    "natsort": "^2.0.3"
   },
   "devDependencies": {
-    "@angular/build": "^21.2.17",
-    "@angular/cli": "^21.2.17",
-    "@angular/compiler-cli": "^21.2.17",
+    "@angular/build": "^21.2.34",
+    "@angular/cli": "^21.2.34",
+    "@angular/compiler-cli": "^21.2.28",
     "@biomejs/biome": "^2.5.1",
-    "@enplug/sdk-dashboard": "^5.4.61",
-    "@types/jasmine": "~6.0.0",
+    "@enplug/sdk-dashboard": "5.4.69",
     "@types/node": "^24.0.0",
-    "jasmine-core": "~6.3.0",
-    "karma": "~6.4.0",
-    "karma-chrome-launcher": "~3.2.0",
-    "karma-coverage": "~2.2.0",
-    "karma-jasmine": "~5.1.0",
-    "karma-jasmine-html-reporter": "~2.2.0",
     "rimraf": "^6.0.1",
-    "typescript": "~6.0.0"
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12",
+    "jsdom": "^27.4.0",
+    "@jsverse/transloco-keys-manager": "8.1.1"
+  },
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
   }
 }

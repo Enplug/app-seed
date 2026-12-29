@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
+import type { ActivatedRouteSnapshot, ResolveFn } from '@angular/router';
 import { EnplugService } from '../services/enplug.service';
-import { AssetValue } from '../../../../shared/asset-value';
+import type { AssetValue } from '../../../../shared/asset-value';
 
 export interface Asset<T> {
   Id?: string;

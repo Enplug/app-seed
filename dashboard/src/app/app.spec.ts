@@ -1,23 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
-
-describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-    }).compileComponents();
-  });
-
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, dashboard');
+describe('Dashboard shell', () => {
+  it('renders the existing route outlet', () => {
+    TestBed.configureTestingModule({ imports: [App], providers: [provideRouter([])] });
+    const view = TestBed.createComponent(App);
+    view.detectChanges();
+    expect(view.componentInstance).toBeTruthy();
+    expect(view.nativeElement.querySelector('router-outlet')).not.toBeNull();
   });
 });

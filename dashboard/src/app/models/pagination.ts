@@ -6,6 +6,8 @@ export interface PaginationResponse {
 }
 
 export interface PaginationConfig {
+  sortBy?: 'order' | 'name' | 'displaygroupcount';
+  sortDirection?: 'asc' | 'desc';
   page?: number;
   limit?: number;
   enableNewPagination?: boolean;
