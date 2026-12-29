@@ -12,7 +12,7 @@ Scope: `app-seed/dashboard` only. No player, shared schema, root configuration, 
 - **Search lifecycle:** subscribe to the service's asset stream; keep the root service alive when leaving the list, and clean it up when the service is destroyed. Apply one server load per page change. Empty search results remain in the library; an empty unfiltered initial library still navigates to Add.
 - **Translations:** reuse only keys present in the nested English catalog. Make singular/plural references explicit so the missing-key check can find them. The existing SDK locale/catalog behavior and hardcoded editor strings remain unchanged.
 - **Lint versus Angular injection:** use `inject()` for AssetService's runtime injection tokens; type-only imports must not erase constructor injection tokens. Keep Biome rather than introducing another lint framework.
-- **Build and dependency policy:** produce the existing flat `dist` artifact and disable font inlining to avoid build-time font downloads. Replace unbounded `>=` security overrides with targeted compatible updates; document unresolved development advisories instead of forcing incompatible major versions. Explicitly allow required native tooling builds; disable the unrelated Yarn build script.
+- **Build and dependency policy:** produce the existing flat `dist` artifact and disable font inlining to avoid build-time font downloads. Replace unbounded `>=` security overrides with targeted updates. The 2026-12-29 follow-up adds pinned parent API migrations for the breaking tar/DOM updates; see `DEPENDENCY_AUDIT.md` for the changes and zero-finding full audit. Explicitly allow required native tooling builds; disable the unrelated Yarn build script.
 
 ## Preserved behavior
 
@@ -21,7 +21,7 @@ Hash routes, SDK header actions, existing list columns, name editing (including 
 ## Validation
 
 - `pnpm install --frozen-lockfile` against the published private library.
-- `pnpm run verify`: TypeScript, Biome lint (existing style warnings remain), missing translations, test policy, and 33 Vitest tests with real components2 controls.
+- `pnpm run verify`: TypeScript, Biome lint (existing style warnings remain), missing translations, test policy, 33 Vitest tests with real components2 controls, and 15 Node dependency integration tests.
 - Negative probes confirmed that missing English keys and focused test declarations fail verification; the probes were removed.
 - Staging and production optimized builds, including copied dashboard/library translation catalogs and flat output.
 - Headless Chrome with a local SDK double: native checkbox and keyboard selection, select-all, grouped moves, nonempty changed-row payload, numeric move across pages, drag column and icon geometry at 1440px and 1100px, editor values/scheduling, and return navigation.

@@ -1,0 +1,34 @@
+[
+  {
+    "html": "<!-- t(global.one, global.two) -->",
+    "keys": ["global.one", "global.two"]
+  },
+  {
+    "html": "<div><!-- ordinary comment --></div>",
+    "keys": []
+  },
+  {
+    "html": "<div *transloco=\"let t; read: 'editor'\"><!-- t(name, setting) --></div><!-- t(global) -->",
+    "keys": ["editor.name", "editor.setting", "global"]
+  },
+  {
+    "html": "<ng-template transloco [translocoread]=\"'editor'\"><!-- t(name) --></ng-template>",
+    "keys": ["editor.name"]
+  },
+  {
+    "html": "<div *transloco=\"let t; prefix: 'outer'\"><!-- t(a) --><span *transloco=\"let t; read: 'inner'\"><!-- t(b) --></span></div><!-- t(c) -->",
+    "keys": ["a", "c", "inner.b", "outer.a"]
+  },
+  {
+    "html": "<ng-template transloco translocoprefix=\"group\"><!-- t(item) --></ng-template><p *transloco=\"let t; read: 'other'\"><!-- t(item) --></p>",
+    "keys": ["group.item", "other.item"]
+  },
+  {
+    "html": "<div class=\"a &amp; b\" *transloco=\"let t; read: 'é'\"><!-- t(ключ) --><input value=\"&lt;x&gt;\"/></div>",
+    "keys": ["é.ключ"]
+  },
+  {
+    "html": "<div *transloco=\"let t; read: 'editor'\"><!-- t(name) --></div><div *transloco=\"let t; read: 'editor'\"><!-- t(name) --></div>",
+    "keys": ["editor.name"]
+  }
+]
