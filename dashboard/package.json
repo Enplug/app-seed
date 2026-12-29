@@ -24,9 +24,10 @@
     "test:policy": "node scripts/test-policy.mjs",
     "i18n:find": "transloco-keys-manager find",
     "i18n:extract": "transloco-keys-manager extract",
-    "verify:static": "pnpm run typecheck && pnpm run lint:check && pnpm run i18n:find && pnpm run test:policy",
+    "verify:static": "pnpm run typecheck && pnpm run lint:check && pnpm run i18n:find && pnpm run test:policy && pnpm run test:dependencies",
     "verify:test": "pnpm run test:ci",
-    "verify": "pnpm run verify:static && pnpm run verify:test"
+    "verify": "pnpm run verify:static && pnpm run verify:test",
+    "test:dependencies": "node --test scripts/dependency-compat.test.mjs"
   },
   "private": true,
   "dependencies": {
@@ -62,6 +63,6 @@
     "@jsverse/transloco-keys-manager": "8.1.1"
   },
   "engines": {
-    "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
+    "node": "^22.22.3 || ^24.15.0"
   }
 }
